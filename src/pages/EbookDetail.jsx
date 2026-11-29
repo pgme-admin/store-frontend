@@ -5,6 +5,7 @@ import { useAuth } from '../context/AuthContext';
 import { usePurchase } from '../context/PurchaseContext';
 import PriceDisplay from '../components/PriceDisplay';
 import RecommendationRail from '../components/RecommendationRail';
+import useFreeEbook from '../hooks/useFreeEbook';
 
 export default function EbookDetail() {
   const { id } = useParams();
@@ -14,6 +15,7 @@ export default function EbookDetail() {
   const [book, setBook] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const { getFree, busy: adding, error: addError } = useFreeEbook(id);
 
   useEffect(() => {
     (async () => {
@@ -42,6 +44,7 @@ export default function EbookDetail() {
 
   const price = book.effective_price || book.price;
   const purchased = isEbookPurchased(book.book_id || book._id);
+  const free = !!book.ebook_free; // free e-book: "Get it free", no checkout (29 Nov 2026)
 
   const handleBuy = () => {
     if (!isAuthenticated) {
@@ -157,22 +160,27 @@ export default function EbookDetail() {
                         <polyline points="22 4 12 14.01 9 11.01" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
                       </svg>
                     </div>
-                    <span className="text-sm font-semibold text-success">Purchased</span>
+                    <span className="text-sm font-semibold text-success">{free ? 'In your library' : 'Purchased'}</span>
                   </div>
                   <p className="text-xs text-text-secondary leading-relaxed">You already own this eBook. Open the PGME app to access it.</p>
                 </>
               ) : (
                 <>
-                  <h3 className="text-base font-semibold text-text mb-4 pb-2 border-b border-border">Purchase</h3>
-                  <PriceDisplay
-                    price={price}
-                    originalPrice={book.original_price || book.price}
-                    isOnSale={book.is_on_sale}
-                    size="lg"
-                  />
-                  <button onClick={handleBuy} className="btn-primary w-full mt-5 !py-3.5">
-                    Buy Now
+                  <h3 className="text-base font-semibold text-text mb-4 pb-2 border-b border-border">{free ? 'Free eBook' : 'Purchase'}</h3>
+                  {free ? (
+                    <span className="text-xl sm:text-2xl font-bold text-primary">Free</span>
+                  ) : (
+                    <PriceDisplay
+                      price={price}
+                      originalPrice={book.original_price || book.price}
+                      isOnSale={book.is_on_sale}
+                      size="lg"
+                    />
+                  )}
+                  <button onClick={free ? getFree : handleBuy} disabled={adding} className="btn-primary w-full mt-5 !py-3.5">
+                    {free ? (adding ? 'Adding…' : 'Get it free') : 'Buy Now'}
                   </button>
+                  {addError && <p role="alert" className="text-xs text-error mt-2">{addError}</p>}
                   {book.has_sample && (
                     <Link to={`/ebooks/${id}/sample`} className="btn-outline w-full mt-3 !py-3 no-underline">
                       Read free sample
@@ -201,25 +209,30 @@ export default function EbookDetail() {
               <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
               <polyline points="22 4 12 14.01 9 11.01" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
             </svg>
-            <span className="text-sm font-semibold text-success">Purchased -- Open the PGME app to access</span>
+            <span className="text-sm font-semibold text-success">{free ? 'In your library. Open the PGME app to read it' : 'Purchased -- Open the PGME app to access'}</span>
           </div>
         </div>
       ) : (
         <div data-bottom-bar className="fixed bottom-0 left-0 right-0 glass-strong border-t border-border px-4 pt-4 pb-safe-4 lg:hidden z-40">
+          {addError && <p role="alert" className="max-w-7xl mx-auto mb-2 text-xs text-error">{addError}</p>}
           <div className="max-w-7xl mx-auto flex items-center gap-4">
-            <PriceDisplay
-              price={price}
-              originalPrice={book.original_price || book.price}
-              isOnSale={book.is_on_sale}
-              size="lg"
-            />
+            {free ? (
+              <span className="text-xl sm:text-2xl font-bold text-primary">Free</span>
+            ) : (
+              <PriceDisplay
+                price={price}
+                originalPrice={book.original_price || book.price}
+                isOnSale={book.is_on_sale}
+                size="lg"
+              />
+            )}
             {book.has_sample && (
               <Link to={`/ebooks/${id}/sample`} className="btn-outline shrink-0 !px-4 !py-3 no-underline" aria-label="Read free sample">
                 Sample
               </Link>
             )}
-            <button onClick={handleBuy} className="btn-primary flex-1 !py-3 !px-4">
-              Buy Now
+            <button onClick={free ? getFree : handleBuy} disabled={adding} className="btn-primary flex-1 !py-3 !px-4">
+              {free ? (adding ? 'Adding…' : 'Get it free') : 'Buy Now'}
             </button>
           </div>
         </div>

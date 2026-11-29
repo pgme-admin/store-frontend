@@ -260,7 +260,8 @@ export default function MyPurchases() {
                         </div>
                         <div className="mt-3 sm:mt-4 pt-3 border-t border-border/60 flex items-center justify-between gap-3">
                           <div className="min-w-0 text-[11px] sm:text-xs text-text-secondary flex flex-wrap gap-x-3 sm:gap-x-4 gap-y-1">
-                            <span className="font-medium text-text">{formatPrice(e.amount_paid)}</span>
+                            {/* A free e-book (or one given free) cost nothing: "Free", not "₹0" */}
+                            <span className="font-medium text-text">{Number(e.amount_paid) > 0 ? formatPrice(e.amount_paid) : 'Free'}</span>
                             {e.purchased_at && <span>{formatDate(e.purchased_at)}</span>}
                           </div>
                           {inv && (

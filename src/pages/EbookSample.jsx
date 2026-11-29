@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { getEbookById, getEbookSample, getEbookSamplePreview } from '../api/ebooks';
 import { useAuth } from '../context/AuthContext';
 import { usePurchase } from '../context/PurchaseContext';
+import useFreeEbook from '../hooks/useFreeEbook';
 import { formatPrice } from '../components/PriceDisplay';
 import SampleHtml from '../components/SampleHtml';
 
@@ -30,6 +31,7 @@ export default function EbookSample() {
   const [file, setFile] = useState(null); // { url, format } for samples that open as a file
   const [opening, setOpening] = useState(false);
   const [openError, setOpenError] = useState('');
+  const { getFree, busy: adding, error: addError } = useFreeEbook(id);
   const request = useRef(0);
   const heading = useRef(null);
   const moved = useRef(false);
@@ -125,7 +127,12 @@ export default function EbookSample() {
 
   const purchased = isEbookPurchased(id);
   const price = book ? book.effective_price || book.price : null;
+  const free = !!book?.ebook_free; // free e-book: "Get it free", no checkout (29 Nov 2026)
   const buy = () => {
+    if (free) {
+      getFree();
+      return;
+    }
     if (!isAuthenticated) {
       navigate('/login', { state: { from: { pathname: `/ebooks/${id}` } } });
       return;
@@ -148,9 +155,9 @@ export default function EbookSample() {
           {!error && (purchased
             ? <span className="shrink-0 text-xs sm:text-sm font-semibold text-success">Owned</span>
             : (
-              <button type="button" onClick={buy} className="btn-primary shrink-0 px-4! py-2.5! text-sm!">
-                <span className="sm:hidden">Buy</span>
-                <span className="hidden sm:inline">{price != null ? `Buy for ${formatPrice(price)}` : 'Buy eBook'}</span>
+              <button type="button" onClick={buy} disabled={adding} className="btn-primary shrink-0 px-4! py-2.5! text-sm!">
+                <span className="sm:hidden">{free ? 'Get' : 'Buy'}</span>
+                <span className="hidden sm:inline">{free ? (adding ? 'Adding…' : 'Get it free') : price != null ? `Buy for ${formatPrice(price)}` : 'Buy eBook'}</span>
               </button>
             ))}
         </div>
@@ -159,6 +166,7 @@ export default function EbookSample() {
             <div className="h-full w-full bg-primary origin-left transition-transform duration-200" style={{ transform: `scaleX(${Math.min(page, total) / total})` }} />
           </div>
         )}
+        {addError && <p role="alert" className="max-w-5xl mx-auto px-3 sm:px-6 pb-2 text-xs text-error">{addError}</p>}
       </header>
 
       <main className="flex-1 w-full max-w-5xl mx-auto px-5 sm:px-8 py-6 sm:py-10">
@@ -200,7 +208,7 @@ export default function EbookSample() {
               {openError && <p role="alert" className="text-sm text-error">{openError}</p>}
             </div>
             {isPdf && file?.url && <iframe title={`Free sample of ${title}`} src={file.url} className="hidden sm:block w-full h-[75dvh] rounded-xl border border-border" />}
-            <EndOfSample purchased={purchased} price={price} onBuy={buy} id={id} pages={book?.pages} />
+            <EndOfSample purchased={purchased} price={price} free={free} adding={adding} onBuy={buy} id={id} pages={book?.pages} />
           </div>
         ) : (
           <article className="max-w-2xl mx-auto">
@@ -217,7 +225,7 @@ export default function EbookSample() {
             {page === 1 && preview.images_omitted > 0 && (
               <p className="mt-6 text-xs text-text-secondary">Some large pictures are left out of this sample. They are in the full eBook.</p>
             )}
-            {isLast && <EndOfSample purchased={purchased} price={price} onBuy={buy} id={id} pages={book?.pages} />}
+            {isLast && <EndOfSample purchased={purchased} price={price} free={free} adding={adding} onBuy={buy} id={id} pages={book?.pages} />}
           </article>
         )}
       </main>
@@ -228,7 +236,7 @@ export default function EbookSample() {
             <button type="button" onClick={() => goTo(page - 1)} disabled={page <= 1 || loading} className="btn-outline px-5! py-2.5! text-sm! disabled:opacity-40 disabled:cursor-not-allowed">Previous</button>
             <p className="text-sm text-text-secondary tabular-nums" aria-live="polite">{`${Math.min(page, total)} of ${total}`}</p>
             {isLast && !purchased
-              ? <button type="button" onClick={buy} className="btn-primary px-5! py-2.5! text-sm!">Buy eBook</button>
+              ? <button type="button" onClick={buy} disabled={adding} className="btn-primary px-5! py-2.5! text-sm!">{free ? 'Get it free' : 'Buy eBook'}</button>
               : <button type="button" onClick={() => goTo(page + 1)} disabled={isLast || loading} className="btn-primary px-5! py-2.5! text-sm!">Next</button>}
           </div>
         </nav>
@@ -237,17 +245,17 @@ export default function EbookSample() {
   );
 }
 
-function EndOfSample({ purchased, price, onBuy, id, pages }) {
+function EndOfSample({ purchased, price, free, adding, onBuy, id, pages }) {
   return (
     <section aria-labelledby="sample-end" className="mt-10 rounded-2xl border border-border bg-surface-dim p-6 sm:p-8 text-center">
       <h2 id="sample-end" className="text-lg sm:text-xl font-bold text-text">{purchased ? 'You own this eBook' : 'You have reached the end of the free sample'}</h2>
       <p className="text-sm text-text-secondary mt-2 mb-5">
         {purchased
           ? 'Open the PGME app to read the full eBook.'
-          : `Buy the eBook to keep reading${pages ? ` all ${pages} pages` : ''} in the PGME app.`}
+          : `${free ? 'Get the eBook free' : 'Buy the eBook'} to keep reading${pages ? ` all ${pages} pages` : ''} in the PGME app.`}
       </p>
       <div className="flex flex-col sm:flex-row items-center justify-center gap-3">
-        {!purchased && <button type="button" onClick={onBuy} className="btn-primary w-full sm:w-auto">{price != null ? `Buy for ${formatPrice(price)}` : 'Buy eBook'}</button>}
+        {!purchased && <button type="button" onClick={onBuy} disabled={adding} className="btn-primary w-full sm:w-auto">{free ? (adding ? 'Adding…' : 'Get it free') : price != null ? `Buy for ${formatPrice(price)}` : 'Buy eBook'}</button>}
         <Link to={`/ebooks/${id}`} className="btn-outline w-full sm:w-auto no-underline">Back to the eBook</Link>
       </div>
     </section>

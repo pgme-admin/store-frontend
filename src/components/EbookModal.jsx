@@ -5,6 +5,7 @@ import { getEbookById } from '../api/ebooks';
 import { useAuth } from '../context/AuthContext';
 import { usePurchase } from '../context/PurchaseContext';
 import { formatPrice } from './PriceDisplay';
+import useFreeEbook from '../hooks/useFreeEbook';
 
 export default function EbookModal({ book: listBook, onClose }) {
   const navigate = useNavigate();
@@ -16,6 +17,7 @@ export default function EbookModal({ book: listBook, onClose }) {
   const bodyRef = useRef(null);
 
   const bookId = listBook?.book_id || listBook?._id;
+  const { getFree, busy: adding, error: addError } = useFreeEbook(bookId, { beforeSignIn: onClose });
 
   useEffect(() => {
     if (!bookId) return;
@@ -62,6 +64,7 @@ export default function EbookModal({ book: listBook, onClose }) {
   const price = b?.effective_price || b?.price;
   const originalPrice = b?.original_price;
   const isOnSale = b?.is_on_sale;
+  const free = !!b?.ebook_free; // free e-book: "Get it free", no checkout (29 Nov 2026)
 
   const handleBuy = () => {
     if (!isAuthenticated) {
@@ -222,7 +225,7 @@ export default function EbookModal({ book: listBook, onClose }) {
                     </div>
                     <div>
                       <div className="text-sm font-semibold text-text">Instant Digital Delivery</div>
-                      <div className="text-xs text-text-secondary mt-0.5">Available in the PGME app immediately after purchase</div>
+                      <div className="text-xs text-text-secondary mt-0.5">{free ? 'Available in the PGME app as soon as you get it' : 'Available in the PGME app immediately after purchase'}</div>
                     </div>
                   </div>
                 </>
@@ -245,10 +248,24 @@ export default function EbookModal({ book: listBook, onClose }) {
                     </svg>
                   </div>
                   <div>
-                    <div className="text-sm font-semibold text-success">Purchased</div>
+                    <div className="text-sm font-semibold text-success">{free ? 'In your library' : 'Purchased'}</div>
                     <p className="text-xs text-text-secondary">Open the PGME app to read this eBook</p>
                   </div>
                 </div>
+              ) : free ? (
+                <>
+                  <div className="flex items-center justify-between gap-4">
+                    <div className="text-lg sm:text-xl font-bold text-text">Free</div>
+                    <button
+                      onClick={getFree}
+                      disabled={adding}
+                      className="btn-primary py-2.5! sm:py-3! min-w-35 sm:min-w-40"
+                    >
+                      {adding ? 'Adding…' : 'Get it free'}
+                    </button>
+                  </div>
+                  {addError && <p role="alert" className="mt-2 text-xs text-error">{addError}</p>}
+                </>
               ) : (
                 <div className="flex items-center justify-between gap-4">
                   <div>

@@ -3,8 +3,9 @@ import { formatPrice } from './PriceDisplay';
 
 export default function EbookCard({ book, purchased, onClick }) {
   const price = book.effective_price || book.price;
+  const free = !!book.ebook_free; // free e-book: no price, "Get" (29 Nov 2026)
   const showSample = !!book.has_sample && !purchased;
-  const discount = !purchased && book.is_on_sale && book.original_price && book.original_price > price
+  const discount = !purchased && !free && book.is_on_sale && book.original_price && book.original_price > price
     ? Math.round(((book.original_price - price) / book.original_price) * 100)
     : null;
   const discountBadge = (where) => (
@@ -82,6 +83,13 @@ export default function EbookCard({ book, purchased, onClick }) {
               </svg>
               Owned
             </span>
+          ) : free ? (
+            <>
+              <span className="text-xs sm:text-sm font-bold text-text">Free</span>
+              <span className="shrink-0 text-xs sm:text-sm font-semibold text-white bg-primary px-3.5 py-1.5 rounded-lg group-hover:bg-primary/90 transition-colors">
+                Get
+              </span>
+            </>
           ) : (
             <>
               <div className="flex items-baseline gap-1.5 flex-wrap">

@@ -31,6 +31,12 @@ export async function verifyEbookPayment(paymentSessionId, paymentId, signature,
   return data.data;
 }
 
+/** Free e-book: adds it to the student's library, no payment (29 Nov 2026). */
+export async function getFreeEbook(bookId) {
+  const { data } = await client.post('/ebook-orders/claim-free', { book_id: bookId });
+  return data.data;
+}
+
 /** Short-lived link to the free sample file. No login or purchase needed. */
 export async function getEbookSample(bookId) {
   const { data } = await client.get(`/books/${bookId}/sample`);

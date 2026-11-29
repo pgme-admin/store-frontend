@@ -104,6 +104,11 @@ export default function Checkout() {
           setProduct({ ...(result.package || result), _type: 'packages' });
         } else if (type === 'ebooks') {
           result = await getEbookById(id);
+          // A free e-book has no checkout: its page has "Get it free" (29 Nov 2026)
+          if ((result.book || result)?.ebook_free) {
+            navigate(`/ebooks/${id}`, { replace: true });
+            return;
+          }
           setProduct({ ...(result.book || result), _type: 'ebooks' });
         } else if (type === 'sessions') {
           result = await getSessionById(id);
