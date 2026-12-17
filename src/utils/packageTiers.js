@@ -97,6 +97,33 @@ export function getPricing(pkg, tierIndex) {
   };
 }
 
+/**
+ * A combo upgrade quote narrowed to one of the plans it offers. The quote is
+ * returned as is when the server sends no plan list, and null when that plan
+ * is not offered (it would cut the access the customer already has).
+ */
+export function comboQuoteForPlan(quote, tierIndex) {
+  if (!quote?.plans) return quote || null;
+  const plan = quote.plans.find((p) => p.tier_index === tierIndex);
+  if (!plan) return null;
+  return {
+    ...quote,
+    combo: {
+      ...quote.combo,
+      price: plan.price,
+      duration_days: plan.duration_days,
+      tier_name: plan.tier_name,
+      tier_index: plan.tier_index,
+    },
+    granted_days: plan.duration_days,
+    upgrade_base_price: plan.upgrade_base_price,
+    gst_amount: plan.gst_amount,
+    total_amount: plan.total_amount,
+    is_free_upgrade: plan.is_free_upgrade,
+    ...(quote.is_test ? { list_amount: plan.upgrade_base_price } : {}),
+  };
+}
+
 /** Index of the cheapest tier (the honest "From" price), or 0. */
 export function cheapestTierIndex(pkg) {
   const tiers = getTiers(pkg);

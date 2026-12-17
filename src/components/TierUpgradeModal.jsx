@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import { getPackageById, calculateTierUpgrade, getComboOffer } from '../api/packages';
 import { formatPrice } from './PriceDisplay';
-import { formatAccess, packageCheckoutPath } from '../utils/packageTiers';
+import { comboQuoteForPlan, formatAccess, packageCheckoutPath } from '../utils/packageTiers';
 
 /**
  * Everything a customer can do with a package they already own:
@@ -95,13 +95,20 @@ export default function TierUpgradeModal({ open, onClose, purchase }) {
     });
   };
 
-  const chooseCombo = () => {
+  // One card per combo plan the server offers; a single card when it sends none.
+  const comboPlans = !comboOffer
+    ? []
+    : comboOffer.plans?.length
+      ? comboOffer.plans.map((p) => comboQuoteForPlan(comboOffer, p.tier_index))
+      : [comboOffer];
+
+  const chooseCombo = (quote) => {
     navigate(
-      packageCheckoutPath(comboOffer.combo.package_id, {
-        tierIndex: comboOffer.combo.tier_index ?? 0,
+      packageCheckoutPath(quote.combo.package_id, {
+        tierIndex: quote.combo.tier_index ?? 0,
         mode: 'combo',
       }),
-      { state: { upgradeQuote: comboOffer } }
+      { state: { upgradeQuote: quote } }
     );
   };
 
@@ -148,10 +155,11 @@ export default function TierUpgradeModal({ open, onClose, purchase }) {
 
               {/* The combo leads when it applies: it covers more than a longer
                   tier of the same package, for credit calculated the same way. */}
-              {comboOffer && (
+              {comboPlans.map((offer) => (
                 <button
+                  key={offer.combo.tier_index ?? 'single'}
                   type="button"
-                  onClick={chooseCombo}
+                  onClick={() => chooseCombo(offer)}
                   className="w-full text-left rounded-lg border border-primary/40 bg-primary/5 p-4 mb-3 hover:border-primary hover:shadow-sm transition-[color,background-color,border-color,box-shadow,transform]"
                 >
                   <div className="flex items-center gap-1.5 mb-1.5">
@@ -164,25 +172,25 @@ export default function TierUpgradeModal({ open, onClose, purchase }) {
                   </div>
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
-                      <p className="text-sm font-semibold text-text">{comboOffer.combo.name}</p>
+                      <p className="text-sm font-semibold text-text">{offer.combo.name}</p>
                       <p className="text-[11px] text-text-tertiary mt-0.5">
-                        Combo price {formatPrice(comboOffer.combo.price)}
-                        {comboOffer.granted_days ? ` · ${formatAccess(comboOffer.granted_days)}` : ''}
+                        Combo price {formatPrice(offer.combo.price)}
+                        {offer.granted_days ? ` · ${formatAccess(offer.granted_days)}` : ''}
                       </p>
                     </div>
                     <div className="text-right shrink-0">
                       <p className="text-sm font-bold text-primary">
-                        {comboOffer.is_free_upgrade ? 'Free' : formatPrice(comboOffer.upgrade_base_price)}
+                        {offer.is_free_upgrade ? 'Free' : formatPrice(offer.upgrade_base_price)}
                       </p>
-                      {comboOffer.credit > 0 && (
+                      {offer.credit > 0 && (
                         <p className="text-[11px] text-success">
-                          −{formatPrice(comboOffer.credit)} credit
+                          −{formatPrice(offer.credit)} credit
                         </p>
                       )}
                     </div>
                   </div>
                 </button>
-              )}
+              ))}
 
               {comboOffer && upgradeable.length > 0 && (
                 <p className="text-[11px] text-text-tertiary mb-2">

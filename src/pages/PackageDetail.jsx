@@ -20,6 +20,7 @@ import {
   renewalCopy,
   packageCheckoutPath,
   tierNameRepeatsDuration,
+  comboQuoteForPlan,
 } from '../utils/packageTiers';
 
 const SIBLING_WAIT_MS = 800;
@@ -130,7 +131,10 @@ export default function PackageDetail() {
     (async () => {
       try {
         const quote = await calculateComboUpgrade(id, null);
-        if (!cancelled) setUpgradeQuote(quote);
+        if (cancelled) return;
+        setUpgradeQuote(quote);
+        // Without a ?tier= link, start on the plan that matches what they own.
+        if (quote?.plans && !tierParam) setSelectedTier(quote.combo.tier_index);
       } catch {
         if (!cancelled) setUpgradeQuote(null);
       }
@@ -165,6 +169,9 @@ export default function PackageDetail() {
   const typeLabel = pkg.type || pkg.package_type || siblingInfo.self?.package_type || (pkg.is_combo ? 'Combo' : null);
   const planName = currentTier?.name && !tierNameRepeatsDuration(currentTier) ? currentTier.name : null;
   const tierIndexForCheckout = tiers ? selectedTier : null;
+  // The upgrade price for the plan on screen; null when that plan is shorter
+  // than the access they already have.
+  const planQuote = comboQuoteForPlan(upgradeQuote, selectedTier);
 
   // On a combo's own page, show it in the Theory / Practical / Combo row with
   // its own contents, not only combos that contain something else.
@@ -200,7 +207,7 @@ export default function PackageDetail() {
       return;
     }
     navigate(packageCheckoutPath(id, { tierIndex: tierIndexForCheckout, mode: 'combo' }), {
-      state: { upgradeQuote },
+      state: { upgradeQuote: planQuote },
     });
   };
 
@@ -377,7 +384,19 @@ export default function PackageDetail() {
 
                   {/* Combo upgrade: they already own part of this bundle, so
                       charge only the difference. */}
-                  {upgradeQuote ? (
+                  {upgradeQuote && !planQuote ? (
+                    <>
+                      <p className="mt-4 text-xs text-text-secondary">
+                        Your current access lasts longer than this plan.
+                      </p>
+                      <button
+                        onClick={() => selectTier(upgradeQuote.combo.tier_index)}
+                        className="btn-primary w-full mt-3 !py-3.5"
+                      >
+                        See the {formatDuration(upgradeQuote.combo.duration_days)} upgrade
+                      </button>
+                    </>
+                  ) : planQuote ? (
                     <>
                       <div className="mt-4 rounded-lg bg-success/8 border border-success/25 p-3">
                         <p className="text-xs font-semibold text-success mb-1.5">
@@ -386,20 +405,20 @@ export default function PackageDetail() {
                         <div className="flex items-center justify-between text-xs text-text-secondary">
                           <span>Credit applied</span>
                           <span className="text-success font-semibold">
-                            −{formatPrice(upgradeQuote.credit)}
+                            −{formatPrice(planQuote.credit)}
                           </span>
                         </div>
                         <div className="flex items-center justify-between mt-1.5 pt-1.5 border-t border-success/20">
                           <span className="text-xs font-semibold text-text">You pay</span>
                           <span className="text-sm font-bold text-primary">
-                            {formatPrice(upgradeQuote.upgrade_base_price)}
+                            {formatPrice(planQuote.upgrade_base_price)}
                           </span>
                         </div>
                       </div>
                       <button onClick={handleUpgrade} className="btn-primary w-full mt-4 !py-3.5">
-                        {upgradeQuote.is_free_upgrade
+                        {planQuote.is_free_upgrade
                           ? 'Unlock Combo — Free'
-                          : `Upgrade for ${formatPrice(upgradeQuote.upgrade_base_price)}`}
+                          : `Upgrade for ${formatPrice(planQuote.upgrade_base_price)}`}
                       </button>
                     </>
                   ) : (

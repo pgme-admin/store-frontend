@@ -50,7 +50,7 @@ export default function Checkout() {
     modeParam === 'combo' || modeParam === 'tier' ? modeParam : location.state?.upgradeMode || null;
   // The quote arrives in navigation state when we came from a package page;
   // after a reload it is re-fetched for the tier in the URL.
-  const [upgradeQuote, setUpgradeQuote] = useState(location.state?.upgradeQuote || null);
+  const [storedQuote, setUpgradeQuote] = useState(location.state?.upgradeQuote || null);
   const [upgradeQuoteError, setUpgradeQuoteError] = useState('');
   const [pendingTier, setPendingTier] = useState(null);
   // Form checkout: read from URL search params (survives page reload / bank redirects)
@@ -169,6 +169,13 @@ export default function Checkout() {
   // Package prices depend on the tier, so nothing tier-priced (coupons, the
   // upgrade quote) is fetched until the package has loaded and the tier is valid.
   const tierReady = type !== 'packages' || (!!product && !tierInvalid);
+  // A combo quote priced for another plan would show one amount and charge
+  // another, so it is dropped and priced again for the plan in the URL.
+  const upgradeQuote =
+    storedQuote && upgradeMode === 'combo' && productTiers && tierIndex != null &&
+    storedQuote.combo?.tier_index !== tierIndex
+      ? null
+      : storedQuote;
   const selectedPlan = productTiers && tierIndex != null ? productTiers[tierIndex] : null;
   const appliedCoupon =
     couponState && (type !== 'packages' || couponState.tierIndex === tierIndex) ? couponState : null;

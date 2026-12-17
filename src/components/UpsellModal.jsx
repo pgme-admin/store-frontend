@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import { formatPrice } from './PriceDisplay';
 import { getComboOffer, calculateComboUpgrade } from '../api/packages';
-import { formatAccess, formatDuration, packageCheckoutPath } from '../utils/packageTiers';
+import { comboQuoteForPlan, formatAccess, formatDuration, packageCheckoutPath } from '../utils/packageTiers';
 import { useAuth } from '../context/AuthContext';
 
 /**
@@ -47,13 +47,18 @@ export default function UpsellModal({
   // they are about to pay for ("6 months plan"), and what a combo bundles.
   planName = null,
   bundledItems = [],
+  // Plan selected on a combo's own page, so the credited price is for it.
+  tierIndex = null,
 }) {
   const navigate = useNavigate();
   const { isAuthenticated } = useAuth();
   // Stamped with the package it was fetched for, so a result arriving late
   // can never be shown against a different package.
   const [fetched, setFetched] = useState(null);
-  const comboOffer = fetched?.packageId === packageId ? fetched.offer : null;
+  const fetchedOffer = fetched?.packageId === packageId ? fetched.offer : null;
+  // On a combo's page the offer follows the selected plan, falling back to the
+  // server's choice when that plan is shorter than the access they have.
+  const comboOffer = (isCombo && comboQuoteForPlan(fetchedOffer, tierIndex)) || fetchedOffer;
 
   // Escape to dismiss + background scroll lock, same as PackageModal.
   useEffect(() => {
