@@ -1,8 +1,9 @@
 import client from './client';
+import { withExpiredPackagesInactive } from '../utils/purchaseExpiry';
 
 export async function getAllPurchases() {
   const { data } = await client.get('/users/purchases/all');
-  return data.data;
+  return withExpiredPackagesInactive(data.data);
 }
 
 export async function getSubscriptionStatus() {
