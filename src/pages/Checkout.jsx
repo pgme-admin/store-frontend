@@ -19,6 +19,8 @@ import ProfileDetailsStep from '../components/ProfileDetailsStep';
 import TermsGateModal from '../components/TermsGateModal';
 import RecommendationRail from '../components/RecommendationRail';
 import { formatPrice } from '../components/PriceDisplay';
+import { useAuth } from '../context/AuthContext';
+import { zohoContact } from '../lib/zohoContact';
 import TierSelector from '../components/TierSelector';
 import {
   getTiers,
@@ -36,6 +38,7 @@ export default function Checkout() {
   const navigate = useNavigate();
   const location = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
+  const { user } = useAuth();
   // The chosen tier lives in the URL (?tier=) so a reload, a sign-in bounce or
   // a shared link keeps the same plan and price. Navigation state is still
   // read for links built before this change. A missing or invalid tier is
@@ -387,6 +390,7 @@ export default function Checkout() {
       const paymentResult = await launchZohoPayment(
         paymentSession.payment_session_id,
         paymentSession.amount,
+        zohoContact(user),
       );
 
       // Forms: webhook is the sole authority for payment confirmation.
@@ -912,7 +916,11 @@ function TesterPriceLine({ info }) {
   );
 }
 
-async function launchZohoPayment(paymentSessionId, amount) {
+/**
+ * Opens Zoho's payment form. `contact` (the student's mobile, name, email)
+ * lets Zoho skip its "Enter your mobile number" step; null and Zoho asks.
+ */
+async function launchZohoPayment(paymentSessionId, amount, contact) {
   let zpay;
   try {
     zpay = new window.ZPayments({
@@ -927,6 +935,7 @@ async function launchZohoPayment(paymentSessionId, amount) {
       payments_session_id: paymentSessionId,
       amount: String(amount),
       currency_code: 'INR',
+      ...(contact ? { address: contact } : {}),
     });
 
     if (data && data.payment_id) {
